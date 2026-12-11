@@ -1,7 +1,7 @@
 name: traccar_client
 description: "YouMapPics"
 publish_to: 'none'
-version: 2.2.4+20
+version: 2.3.0+21
 
 environment:
   sdk: ^3.7.2
@@ -26,6 +26,7 @@ dependencies:
   app_settings: ^9.0.0
   share_plus: ^13.3.1
   managed_configurations: ^1.2.0
+  material_ui: ^1.13.0
   webview_flutter: ^4.10.0
   webview_flutter_android: ^4.3.0
   webview_flutter_wkwebview: ^3.20.0
