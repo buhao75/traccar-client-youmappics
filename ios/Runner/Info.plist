@@ -50,12 +50,10 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
-	<key>NSCameraUsageDescription</key>
-	<string>Camera access is required to scan QR codes</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Location required in background</string>
+	<string>YouMapPics shares your location with your employer's SAIMOS Control Center in the background while you are on duty.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Location required when app is in use</string>
+	<string>YouMapPics shares your location with your employer's SAIMOS Control Center while the app is in use.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Motion permission helps detect when device in in-motion</string>
 	<key>UIApplicationSceneManifest</key>

@@ -37,7 +37,7 @@
   "sosSending": "Creating event…",
   "sosSent": "Event created successfully.",
   "sosFailed": "Event could not be created.",
-  "disclosureMessage": "This app collects location and activity data in the background and sends it to the configured server.",
+  "disclosureMessage": "YouMapPics shares your location in the background with your employer's SAIMOS Control Center while you are on duty.",
   "configurationMessage": "Apply new configuration?",
   "trackingUrlLabel": "Tracking Server URL",
   "ccSectionTitle": "YouMapPics",

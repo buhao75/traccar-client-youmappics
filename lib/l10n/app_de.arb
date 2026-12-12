@@ -37,7 +37,7 @@
   "sosSending": "Event wird angelegt…",
   "sosSent": "Event erfolgreich angelegt.",
   "sosFailed": "Event konnte nicht angelegt werden.",
-  "disclosureMessage": "Diese App erfasst Standort- und Aktivitätsdaten im Hintergrund und sendet sie an den konfigurierten Server.",
+  "disclosureMessage": "YouMapPics übermittelt deinen Standort während des Diensts im Hintergrund an das SAIMOS Control Center deines Arbeitgebers.",
   "configurationMessage": "Neue Konfiguration übernehmen?",
   "trackingUrlLabel": "Tracking Server-URL",
   "ccSectionTitle": "YouMapPics",
