@@ -1,7 +1,7 @@
 name: traccar_client
 description: "YouMapPics"
 publish_to: 'none'
-version: 2.3.0+22
+version: 2.3.0+23
 
 environment:
   sdk: ^3.7.2
@@ -21,7 +21,6 @@ dependencies:
   quick_actions: ^1.1.1
   rate_my_app: ^2.4.2
   shared_preferences_android: 2.5.3
-  mobile_scanner: ^7.4.2
   app_links: ^7.0.0
   app_settings: ^9.0.0
   share_plus: ^13.3.1
