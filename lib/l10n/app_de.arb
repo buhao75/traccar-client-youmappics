@@ -60,5 +60,15 @@
   "ccConnectionError": "Verbindung zu Control Center fehlgeschlagen:\n{error}",
   "ccUserDetailError": "Benutzerdetails konnten nicht abgerufen werden ({statusCode}).",
   "ccGeoStoreError": "GeoStore-Verbindung fehlgeschlagen:\n{error}",
-  "ccConnectionTimeoutError": "Server unter {url} nicht erreichbar. Bitte die konfigurierte URL prüfen."
+  "ccConnectionTimeoutError": "Server unter {url} nicht erreichbar. Bitte die konfigurierte URL prüfen.",
+  "registerLabel": "Konto erstellen",
+  "registerScreenTitle": "Konto erstellen",
+  "registerUsernameHint": "Benutzername",
+  "registerEmailHint": "E-Mail-Adresse",
+  "registerAcceptTermsLabel": "Ich akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung.",
+  "registerSubmitButton": "Konto erstellen",
+  "registerSuccess": "Danke. Falls die Registrierung durchgeführt werden kann, erhältst du eine E-Mail mit weiteren Anweisungen.",
+  "registerNotAvailableHint": "Die Selbstregistrierung ist auf diesem Server nicht verfügbar. Bitte wende dich an deinen Administrator.",
+  "registerIncompleteError": "Bitte alle Felder ausfüllen und die Bedingungen akzeptieren.",
+  "registerCaptchaError": "Die Sicherheitsprüfung konnte nicht gelöst werden. Bitte versuche es erneut."
 }

@@ -86,5 +86,15 @@
       "url": {"type": "String"}
     }
   },
-  "imprintLabel": "Legal Notice"
+  "imprintLabel": "Legal Notice",
+  "registerLabel": "Create an account",
+  "registerScreenTitle": "Create an account",
+  "registerUsernameHint": "Username",
+  "registerEmailHint": "Email address",
+  "registerAcceptTermsLabel": "I accept the terms of use and the privacy policy.",
+  "registerSubmitButton": "Create account",
+  "registerSuccess": "Thank you. If the registration can be carried out, you will receive an email with further instructions.",
+  "registerNotAvailableHint": "Self-registration isn't available on this server. Please contact your administrator.",
+  "registerIncompleteError": "Please fill in all fields and accept the terms.",
+  "registerCaptchaError": "The verification challenge could not be solved. Please try again."
 }

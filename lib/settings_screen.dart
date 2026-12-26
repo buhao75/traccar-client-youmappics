@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'geolocation_service.dart';
 import 'l10n/app_localizations.dart';
 import 'preferences.dart';
+import 'register_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -138,6 +139,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _forgotCredentials() async {
     final l10n = AppLocalizations.of(context)!;
+    final lang = Localizations.localeOf(context).languageCode;
     final controller = TextEditingController();
 
     final input = await showDialog<String>(
@@ -177,7 +179,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final req = await _httpClient().postUrl(Uri.parse(url));
       req.headers.set('content-type', 'application/json');
-      req.write(jsonEncode({value.contains('@') ? 'email' : 'username': value}));
+      req.write(jsonEncode({value.contains('@') ? 'email' : 'username': value, 'lang': lang}));
       final res = await req.close();
       final body = await res.transform(utf8.decoder).join();
 
@@ -344,6 +346,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             title: Text(AppLocalizations.of(context)!.forgotCredentialsLabel),
             onTap: _forgotCredentials,
+          ),
+          ListTile(
+            title: Text(AppLocalizations.of(context)!.registerLabel),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RegisterScreen()),
+            ),
           ),
           const Divider(),
           ListTile(
