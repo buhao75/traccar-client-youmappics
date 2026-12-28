@@ -7,6 +7,7 @@ import 'package:traccar_client/app_keys.dart';
 import 'package:traccar_client/password_service.dart';
 import 'package:traccar_client/preferences.dart';
 
+import 'create_event.dart';
 import 'geolocation_service.dart';
 import 'l10n/app_localizations.dart';
 import 'settings_screen.dart';
@@ -129,13 +130,7 @@ class MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     backgroundColor: Theme.of(context).colorScheme.errorContainer,
                     foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
                   ),
-                  onPressed: () async {
-                    try {
-                      await GeolocationService.tracker.requestPosition(alarm: 'sos');
-                    } on PlatformException {
-                      // permission denied or location error
-                    }
-                  },
+                  onPressed: createEventHere,
                   child: Text(AppLocalizations.of(context)!.sosAction),
                 ),
                 FilledButton.tonal(

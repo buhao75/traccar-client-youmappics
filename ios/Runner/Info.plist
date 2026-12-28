@@ -32,6 +32,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>org.traccar.client</string>
+				<string>youmappics</string>
 			</array>
 		</dict>
 	</array>
