@@ -60,7 +60,12 @@ class _MainAppState extends State<MainApp> {
   }
 
   Future<void> _initLinks() async {
-    AppLinks().uriLinkStream.listen(_handleUri);
+    final appLinks = AppLinks();
+    final initialUri = await appLinks.getInitialLink();
+    if (initialUri != null) {
+      await _handleUri(initialUri);
+    }
+    appLinks.uriLinkStream.listen(_handleUri);
   }
 
   Future<void> _handleUri(Uri uri) async {
@@ -80,6 +85,16 @@ class _MainAppState extends State<MainApp> {
       } on PlatformException {
         // permission denied or startup error
       }
+      return;
+    }
+    // Event mail links: youmappics://event?host=<host>&target=view|edit&extent=<minx>,<miny>,<maxx>,<maxy>
+    // or https://<host>/cc-com/event#target=...&extent=... (params in the
+    // fragment there, so locations don't end up in access logs). "target" is
+    // only meaningful for the desktop viewer link; the app zooms to the
+    // extent in its own configured map either way.
+    if ((uri.scheme == 'youmappics' && uri.host == 'event') ||
+        ((uri.scheme == 'http' || uri.scheme == 'https') && uri.path == '/cc-com/event')) {
+      _handleEventLink(uri);
       return;
     }
     if (context == null || !context.mounted) return;
@@ -103,6 +118,37 @@ class _MainAppState extends State<MainApp> {
       await ConfigurationService.applyUri(uri);
       mapScreenKey.currentState?.refresh();
     }
+  }
+
+  // Strips an explicit default HTTPS port (":443"), matching how
+  // JavaScript's location.host (used server-side to build the "host" param)
+  // omits it, so a configured CC URL with an explicit ":443" still compares
+  // equal to a link's host.
+  String _stripDefaultPort(String authority) =>
+      authority.endsWith(':443') ? authority.substring(0, authority.length - 4) : authority;
+
+  // Only ever zooms within the app's own configured MapStore context -- a
+  // link whose host doesn't match the configured CC server is ignored rather
+  // than passed to the signed-in WebView.
+  void _handleEventLink(Uri uri) {
+    final ccUrl = Preferences.instance.getString(Preferences.saimosccUrl) ?? '';
+    final configuredAuthority = _stripDefaultPort(Uri.tryParse(ccUrl)?.authority ?? '');
+    if (configuredAuthority.isEmpty) return;
+
+    final Map<String, String> params;
+    final String linkAuthority;
+    if (uri.scheme == 'youmappics') {
+      params = uri.queryParameters;
+      linkAuthority = _stripDefaultPort(params['host'] ?? '');
+    } else {
+      params = Uri.splitQueryString(uri.fragment);
+      linkAuthority = _stripDefaultPort(uri.authority);
+    }
+    if (linkAuthority != configuredAuthority) return;
+
+    final extent = (params['extent'] ?? '').split(',').map(double.tryParse).toList();
+    if (extent.length != 4 || extent.any((v) => v == null)) return;
+    mapScreenKey.currentState?.openEvent(extent: extent.cast<double>());
   }
 
   @override

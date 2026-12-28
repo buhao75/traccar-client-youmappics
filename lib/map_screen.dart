@@ -32,6 +32,7 @@ class MapScreenState extends State<MapScreen> {
   late WebViewController _controller;
   String _localStorageJs = '';
   bool _didInitialSecurityReload = false;
+  List<double>? _pendingEventExtent;
 
   Map<String, dynamic> _tokens = {};
   String _userDetailsXml = '';
@@ -137,7 +138,9 @@ class MapScreenState extends State<MapScreen> {
         if (_localStorageJs.isNotEmpty && !_didInitialSecurityReload) {
           _didInitialSecurityReload = true;
           _controller.reload();
+          return;
         }
+        _applyPendingEventZoom();
       },
       onWebResourceError: (error) {
         // iOS reclaims a backgrounded WebView's content process under memory
@@ -207,7 +210,10 @@ class MapScreenState extends State<MapScreen> {
 
   // Without an explicit timeout Dart's HttpClient has none and would hang
   // until the OS-level TCP timeout, which can take minutes and would leave
-  // the loading spinner stuck with no feedback.
+  // the loading spinner stuck with no feedback. connectionTimeout alone only
+  // bounds the TCP handshake, not the time spent waiting for the server to
+  // actually respond, so every req.close()/response-body join() below is
+  // separately wrapped in .timeout(_networkTimeout) too.
   static const _networkTimeout = Duration(seconds: 15);
 
   HttpClient _httpClient() => HttpClient()
@@ -237,9 +243,9 @@ class MapScreenState extends State<MapScreen> {
       try {
         final infoUrl = '${_origin(traccarUrl)}/appupdates/youmappics.json';
         final req = await _httpClient().getUrl(Uri.parse(infoUrl));
-        final res = await req.close();
+        final res = await req.close().timeout(_networkTimeout);
         if (res.statusCode == 200) {
-          final body = await res.transform(utf8.decoder).join();
+          final body = await res.transform(utf8.decoder).join().timeout(_networkTimeout);
           final json = jsonDecode(body) as Map<String, dynamic>;
           if (json['tosregisterdeviceservicelist'] is List) {
             _registerServiceList =
@@ -281,10 +287,10 @@ class MapScreenState extends State<MapScreen> {
         ..set('Authorization', 'Basic $credentials')
         ..set('content-type', 'application/json')
         ..set('cache-control', 'no-cache');
-      final res = await req.close();
+      final res = await req.close().timeout(_networkTimeout);
 
       if (res.statusCode == 200) {
-        var body = await res.transform(utf8.decoder).join();
+        var body = await res.transform(utf8.decoder).join().timeout(_networkTimeout);
         // Older GeoStore wraps the token: {"sessionToken":{...,"token_type":"bearer"}}
         body = body
             .replaceFirst('{"sessionToken":', '')
@@ -323,8 +329,8 @@ class MapScreenState extends State<MapScreen> {
         'username': username,
         'authKey': token,
       }));
-      final res = await req.close();
-      await res.transform(utf8.decoder).join();
+      final res = await req.close().timeout(_networkTimeout);
+      await res.transform(utf8.decoder).join().timeout(_networkTimeout);
       return res.statusCode == 200;
     } catch (_) {
       return false;
@@ -367,14 +373,14 @@ class MapScreenState extends State<MapScreen> {
 
     try {
       final req = await _httpClient().getUrl(Uri.parse(serviceUrl));
-      final res = await req.close();
+      final res = await req.close().timeout(_networkTimeout);
       if (res.statusCode != 200) {
         _serviceIndex++;
         await _registerDevice();
         return;
       }
       // Parse job status – show snackbar on FAILED, but continue regardless
-      final body = await res.transform(utf8.decoder).join();
+      final body = await res.transform(utf8.decoder).join().timeout(_networkTimeout);
       if (body.contains('jobstatus') && body.contains('FAILED')) {
         _showSnackbar(l10n.ccRegistrationFailed);
       }
@@ -398,9 +404,9 @@ class MapScreenState extends State<MapScreen> {
     try {
       final req = await _httpClient().getUrl(Uri.parse(detailsUrl));
       req.headers.set('Authorization', 'Bearer $token');
-      final res = await req.close();
+      final res = await req.close().timeout(_networkTimeout);
       if (res.statusCode == 200) {
-        _userDetailsXml = await res.transform(utf8.decoder).join();
+        _userDetailsXml = await res.transform(utf8.decoder).join().timeout(_networkTimeout);
         _buildAndLoadMap();
       } else {
         _showError(l10n.ccUserDetailError(res.statusCode));
@@ -486,6 +492,50 @@ class MapScreenState extends State<MapScreen> {
     final ccUrl = Preferences.instance.getString(Preferences.saimosccUrl) ?? '';
     if (mounted) setState(() => _status = _Status.ready);
     _controller.loadRequest(Uri.parse(ccUrl));
+  }
+
+  // Event mail links: zoom to an extent within the app's own configured
+  // MapStore context instead of a server-provided viewer id (which is only
+  // meant for desktop browser links). A hash-only change doesn't work:
+  // MapStore discards the already-loaded map state on every hashchange that
+  // isn't a REPLACE (reducers/map.js), regardless of what the new hash
+  // contains -- confirmed (in the SAIMOS Guard fork of this app) by
+  // inspecting the (non-minified) MapStore source and reproducing it live.
+  // A ZOOM_TO_EXTENT action is only ever picked up on a full page navigation
+  // where the URL also changes before the '#', so it reaches
+  // queryParamsOnMapEpic as part of a fresh bootstrap instead of a discarded
+  // hashchange. Once the page is ready, _applyPendingEventZoom() does
+  // exactly that: adds a cache-busting query param before the fragment and
+  // reloads via loadRequest. The already-persisted localStorage session
+  // (re-injected by onPageStarted) means this doesn't need to repeat the
+  // GeoStore auth flow.
+  void openEvent({required List<double> extent}) {
+    _pendingEventExtent = extent;
+    if (_status == _Status.ready) {
+      _applyPendingEventZoom();
+    } else if (_status == _Status.error) {
+      _reload();
+    }
+    // _Status.loading: a load is already in flight; onPageFinished picks up
+    // the pending extent once it settles.
+  }
+
+  void _applyPendingEventZoom() {
+    final extent = _pendingEventExtent;
+    if (extent == null) return;
+    final ccUrl = Preferences.instance.getString(Preferences.saimosccUrl) ?? '';
+    final uri = Uri.tryParse(ccUrl);
+    if (uri == null) return;
+    _pendingEventExtent = null;
+    final hash = uri.fragment;
+    final actions = jsonEncode([
+      {'type': 'ZOOM_TO_EXTENT', 'extent': extent, 'crs': 'EPSG:4326'}
+    ]);
+    final hashSeparator = hash.contains('?') ? '&' : '?';
+    final newHash = '$hash$hashSeparator' 'actions=${Uri.encodeComponent(actions)}';
+    final queryParams = Map<String, String>.from(uri.queryParameters)
+      ..['t'] = DateTime.now().millisecondsSinceEpoch.toString();
+    _controller.loadRequest(uri.replace(queryParameters: queryParams, fragment: newHash));
   }
 
   // Converts GeoStore XML user details to a JSON-compatible Map,
@@ -581,6 +631,7 @@ class MapScreenState extends State<MapScreen> {
       _tokens = {};
       _userDetailsXml = '';
       _localStorageJs = '';
+      _triedDbCommunicatorRegistration = false;
       _registerServiceList = [
         'saimosws/services/manage_tracking_deviceid',
         'saimosws/services/manage_guardtracker_device',
