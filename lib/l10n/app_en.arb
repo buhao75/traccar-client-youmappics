@@ -39,6 +39,12 @@
   "sosFailed": "Event could not be created.",
   "disclosureMessage": "YouMapPics shares your location in the background with your employer's SAIMOS Control Center while you are on duty.",
   "configurationMessage": "Apply new configuration?",
+  "saimosccSetupMessage": "Configure SAIMOS Control Center server to {url}? Only continue if you trust where this link came from.",
+  "@saimosccSetupMessage": {
+    "placeholders": {
+      "url": {"type": "String"}
+    }
+  },
   "trackingUrlLabel": "Tracking Server URL",
   "ccSectionTitle": "YouMapPics",
   "ccUrlLabel": "Control Center Server URL",

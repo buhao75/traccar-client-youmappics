@@ -16,10 +16,10 @@ class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  State<SettingsScreen> createState() => SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class SettingsScreenState extends State<SettingsScreen> {
   bool advanced = false;
   String _appVersion = '';
 
@@ -30,6 +30,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() => _appVersion = '${info.version}+${info.buildNumber}');
     });
   }
+
+  void refresh() => setState(() {});
 
   String _getAccuracyLabel(String? key) {
     return switch (key) {

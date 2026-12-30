@@ -13,6 +13,7 @@ import 'package:xml/xml.dart';
 
 import 'create_event.dart';
 import 'l10n/app_localizations.dart';
+import 'main.dart' show mainScreenKey;
 import 'main_screen.dart';
 import 'preferences.dart';
 
@@ -664,7 +665,7 @@ class MapScreenState extends State<MapScreen> {
             icon: const Icon(Icons.settings),
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const MainScreen()),
+              MaterialPageRoute(builder: (_) => MainScreen(key: mainScreenKey)),
             ),
           ),
         ],
@@ -691,7 +692,7 @@ class MapScreenState extends State<MapScreen> {
                   FilledButton(
                     onPressed: () => Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const MainScreen()),
+                      MaterialPageRoute(builder: (_) => MainScreen(key: mainScreenKey)),
                     ),
                     child: Text(AppLocalizations.of(context)!.settingsButton),
                   ),

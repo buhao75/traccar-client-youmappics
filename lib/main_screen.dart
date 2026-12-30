@@ -10,6 +10,7 @@ import 'package:traccar_client/preferences.dart';
 import 'create_event.dart';
 import 'geolocation_service.dart';
 import 'l10n/app_localizations.dart';
+import 'main.dart' show settingsScreenKey;
 import 'settings_screen.dart';
 import 'status_screen.dart';
 
@@ -182,7 +183,7 @@ class MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 FilledButton.tonal(
                   onPressed: () async {
                     if (await PasswordService.authenticate(context) && mounted) {
-                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(key: settingsScreenKey)));
                       setState(() {});
                     }
                   },

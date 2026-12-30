@@ -14,12 +14,16 @@ import 'app_keys.dart';
 import 'configuration_service.dart';
 import 'geolocation_service.dart';
 import 'l10n/app_localizations.dart';
+import 'main_screen.dart';
 import 'managed_config_service.dart';
 import 'map_screen.dart';
 import 'password_service.dart';
 import 'preferences.dart';
+import 'settings_screen.dart';
 
 final mapScreenKey = GlobalKey<MapScreenState>();
+final mainScreenKey = GlobalKey<MainScreenState>();
+final settingsScreenKey = GlobalKey<SettingsScreenState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -97,6 +101,19 @@ class _MainAppState extends State<MainApp> {
       _handleEventLink(uri);
       return;
     }
+    // SAIMOS CC setup links: youmappics://setup?saimoscc_url=<url>&saimoscc_user=<user>, or
+    // https://<host>/cc-com/setup#saimoscc_url=...&saimoscc_user=... (params in the fragment, like
+    // the event link above, so they don't end up in access logs). Lets an invitation or
+    // account-activation page pre-fill the Control Center server/username instead of making the
+    // user type the URL into Settings themselves. Handled before the generic config-import dialog
+    // below on purpose: that dialog is for org.traccar.client:// links, a scheme shared with
+    // upstream Traccar Client, where applying the link would also silently overwrite the tracking
+    // server URL from the link's own origin -- wrong for this case.
+    if ((uri.scheme == 'youmappics' && uri.host == 'setup') ||
+        ((uri.scheme == 'http' || uri.scheme == 'https') && uri.path == '/cc-com/setup')) {
+      await _handleSetupLink(uri, context);
+      return;
+    }
     if (context == null || !context.mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -149,6 +166,44 @@ class _MainAppState extends State<MainApp> {
     final extent = (params['extent'] ?? '').split(',').map(double.tryParse).toList();
     if (extent.length != 4 || extent.any((v) => v == null)) return;
     mapScreenKey.currentState?.openEvent(extent: extent.cast<double>());
+  }
+
+  // Unlike the event link above, there's no existing configured CC URL to check the link against
+  // here -- that's the whole point, it's how the URL gets configured in the first place. So this
+  // asks for confirmation instead, showing the URL the link wants to set, the same way the
+  // org.traccar.client:// config-import dialog already does for tracking config.
+  Future<void> _handleSetupLink(Uri uri, BuildContext? context) async {
+    final params = uri.scheme == 'youmappics' ? uri.queryParameters : Uri.splitQueryString(uri.fragment);
+    final ccUrl = params[Preferences.saimosccUrl];
+    if (ccUrl == null || !ccUrl.startsWith('https://')) return;
+    final ccUser = params[Preferences.saimosccUser];
+
+    if (context == null || !context.mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(AppLocalizations.of(context)!.saimosccSetupMessage(ccUrl)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(AppLocalizations.of(context)!.cancelButton),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(AppLocalizations.of(context)!.okButton),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await ConfigurationService.applySaimosCcSetup(url: ccUrl, user: ccUser);
+    mapScreenKey.currentState?.refresh();
+    // MapScreen is always in the widget tree, but MainScreen/SettingsScreen only refresh
+    // themselves this way if one of them happens to be the one currently on top -- e.g. the app
+    // was backgrounded on Settings when the link was tapped from an email/browser.
+    mainScreenKey.currentState?.refresh();
+    settingsScreenKey.currentState?.refresh();
   }
 
   @override
