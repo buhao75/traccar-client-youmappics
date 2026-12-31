@@ -45,6 +45,13 @@
       "url": {"type": "String"}
     }
   },
+  "saimosccSetupMessageWithTrackingUrl": "Configure SAIMOS Control Center server to {ccUrl} and tracking server to {trackingUrl}? Only continue if you trust where this link came from.",
+  "@saimosccSetupMessageWithTrackingUrl": {
+    "placeholders": {
+      "ccUrl": {"type": "String"},
+      "trackingUrl": {"type": "String"}
+    }
+  },
   "trackingUrlLabel": "Tracking Server URL",
   "ccSectionTitle": "YouMapPics",
   "ccUrlLabel": "Control Center Server URL",

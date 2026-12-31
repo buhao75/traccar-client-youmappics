@@ -16,12 +16,17 @@ class ConfigurationService {
   /// SAIMOS CC setup deep link (`youmappics://setup`, see main.dart), e.g. from an invitation or
   /// account-activation page. Deliberately separate from [applyUri]/[applyParameters]: those treat
   /// any http(s) link's own origin as the new tracking server URL, which is right for the legacy
-  /// org.traccar.client:// config-import feature but wrong here, where only the Control Center
-  /// URL/user should change.
-  static Future<void> applySaimosCcSetup({required String url, String? user}) async {
+  /// org.traccar.client:// config-import feature but wrong here, where the Control Center URL/user
+  /// are the link's own origin-independent payload. [trackingUrl] is optional and, unlike
+  /// [applyUri]'s origin-based URL, only ever applied when the link explicitly carries it.
+  static Future<void> applySaimosCcSetup({required String url, String? user, String? trackingUrl}) async {
     await Preferences.instance.setString(Preferences.saimosccUrl, url);
     if (user != null && user.isNotEmpty) {
       await Preferences.instance.setString(Preferences.saimosccUser, user);
+    }
+    if (trackingUrl != null && trackingUrl.isNotEmpty) {
+      await Preferences.instance.setString(Preferences.url, trackingUrl);
+      await GeolocationService.tracker.setConfig(Preferences.buildConfig());
     }
   }
 

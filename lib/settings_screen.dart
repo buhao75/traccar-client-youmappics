@@ -179,7 +179,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     try {
       final req = await _httpClient().postUrl(Uri.parse(url));
       req.headers.set('content-type', 'application/json');
-      req.write(jsonEncode({value.contains('@') ? 'email' : 'username': value}));
+      req.write(jsonEncode({value.contains('@') ? 'email' : 'username': value, 'viaApp': true}));
       final res = await req.close();
       final body = await res.transform(utf8.decoder).join();
 

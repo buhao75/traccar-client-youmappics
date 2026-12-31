@@ -101,14 +101,16 @@ class _MainAppState extends State<MainApp> {
       _handleEventLink(uri);
       return;
     }
-    // SAIMOS CC setup links: youmappics://setup?saimoscc_url=<url>&saimoscc_user=<user>, or
-    // https://<host>/cc-com/setup#saimoscc_url=...&saimoscc_user=... (params in the fragment, like
-    // the event link above, so they don't end up in access logs). Lets an invitation or
+    // SAIMOS CC setup links: youmappics://setup?saimoscc_url=<url>&saimoscc_user=<user>&url=<tracking url>,
+    // or https://<host>/cc-com/setup#saimoscc_url=...&saimoscc_user=...&url=... (params in the fragment,
+    // like the event link above, so they don't end up in access logs). Lets an invitation or
     // account-activation page pre-fill the Control Center server/username instead of making the
-    // user type the URL into Settings themselves. Handled before the generic config-import dialog
-    // below on purpose: that dialog is for org.traccar.client:// links, a scheme shared with
-    // upstream Traccar Client, where applying the link would also silently overwrite the tracking
-    // server URL from the link's own origin -- wrong for this case.
+    // user type the URL into Settings themselves. The tracking server URL (the same key/semantics
+    // as org.traccar.client://'s own "url" param) is optional and only applied when present -- most
+    // setup links only need to set the Control Center server. Handled before the generic
+    // config-import dialog below on purpose: that dialog is for org.traccar.client:// links, a
+    // scheme shared with upstream Traccar Client, where applying the link would also silently
+    // overwrite the tracking server URL from the link's own origin -- wrong for this case.
     if ((uri.scheme == 'youmappics' && uri.host == 'setup') ||
         ((uri.scheme == 'http' || uri.scheme == 'https') && uri.path == '/cc-com/setup')) {
       await _handleSetupLink(uri, context);
@@ -177,12 +179,16 @@ class _MainAppState extends State<MainApp> {
     final ccUrl = params[Preferences.saimosccUrl];
     if (ccUrl == null || !ccUrl.startsWith('https://')) return;
     final ccUser = params[Preferences.saimosccUser];
+    final trackingUrl = params[Preferences.url];
+    if (trackingUrl != null && !trackingUrl.startsWith('https://')) return;
 
     if (context == null || !context.mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        content: Text(AppLocalizations.of(context)!.saimosccSetupMessage(ccUrl)),
+        content: Text(trackingUrl == null
+            ? AppLocalizations.of(context)!.saimosccSetupMessage(ccUrl)
+            : AppLocalizations.of(context)!.saimosccSetupMessageWithTrackingUrl(ccUrl, trackingUrl)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -197,7 +203,7 @@ class _MainAppState extends State<MainApp> {
     );
     if (confirmed != true) return;
 
-    await ConfigurationService.applySaimosCcSetup(url: ccUrl, user: ccUser);
+    await ConfigurationService.applySaimosCcSetup(url: ccUrl, user: ccUser, trackingUrl: trackingUrl);
     mapScreenKey.currentState?.refresh();
     // MapScreen is always in the widget tree, but MainScreen/SettingsScreen only refresh
     // themselves this way if one of them happens to be the one currently on top -- e.g. the app
