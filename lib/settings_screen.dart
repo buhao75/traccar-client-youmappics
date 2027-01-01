@@ -140,6 +140,7 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _forgotCredentials() async {
     final l10n = AppLocalizations.of(context)!;
+    final lang = Localizations.localeOf(context).languageCode;
     final controller = TextEditingController();
 
     final input = await showDialog<String>(
@@ -179,7 +180,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     try {
       final req = await _httpClient().postUrl(Uri.parse(url));
       req.headers.set('content-type', 'application/json');
-      req.write(jsonEncode({value.contains('@') ? 'email' : 'username': value, 'viaApp': true}));
+      req.write(jsonEncode({value.contains('@') ? 'email' : 'username': value, 'lang': lang, 'viaApp': true}));
       final res = await req.close();
       final body = await res.transform(utf8.decoder).join();
 

@@ -124,9 +124,9 @@ class MapScreenState extends State<MapScreen> {
       },
       onPageStarted: (_) {
         if (_localStorageJs.isNotEmpty) {
-          _controller.runJavaScript(_localStorageJs);
+          _controller.runJavaScript(_localStorageJs).catchError(_recordJsEvalError);
         }
-        _controller.runJavaScript(_slowChunkLoadWatchdogJs);
+        _controller.runJavaScript(_slowChunkLoadWatchdogJs).catchError(_recordJsEvalError);
       },
       onPageFinished: (_) {
         // On a freshly created WebView, this first-ever page load can race
@@ -154,11 +154,10 @@ class MapScreenState extends State<MapScreen> {
         // can confirm whether this is really the cause behind field reports
         // of the map "reloading itself" after the app was backgrounded.
         if (error.errorType == WebResourceErrorType.webContentProcessTerminated) {
-          FirebaseCrashlytics.instance.recordError(
+          _recordNonFatal(
             Exception('WebView content process terminated'),
             null,
             reason: 'webview_content_process_terminated',
-            fatal: false,
           );
           _controller.reload();
         }
@@ -469,10 +468,15 @@ class MapScreenState extends State<MapScreen> {
         'passwordError': null,
         'changePasswordLoading': false,
       });
-      // jsonEncode(...) produces the double-encoded string needed for setItem
+      // jsonEncode(...) produces the double-encoded string needed for setItem.
+      // Wrapped in try/catch: onPageStarted runs this against whatever
+      // document is current at that moment, which can be a blank,
+      // opaque-origin placeholder where localStorage access itself throws.
       _localStorageJs =
+          "try {"
           "window.localStorage.setItem('${_ccAppName(ccUrl)}:mapstore.persistence.security', ${jsonEncode(currentSecurity)});"
-          "window.localStorage.setItem('mapstore2.persist.security', ${jsonEncode(legacySecurity)});";
+          "window.localStorage.setItem('mapstore2.persist.security', ${jsonEncode(legacySecurity)});"
+          "} catch (e) {}";
     } catch (e, st) {
       // Silently falling back to an empty session here means MapStore loads
       // unauthenticated with no app-level error -- it shows its own login
@@ -480,14 +484,9 @@ class MapScreenState extends State<MapScreen> {
       // the stored CC credentials are fine. Record it so we can see what
       // actually broke (most likely _parseUserXml choking on the GeoStore
       // user-details XML) instead of only hearing "login doesn't work".
-      FirebaseCrashlytics.instance.recordError(
-        e,
-        st,
-        reason: 'build_and_load_map_security_injection_failed',
-        fatal: false,
-      );
+      _recordNonFatal(e, st, reason: 'build_and_load_map_security_injection_failed');
       _localStorageJs =
-          "window.localStorage.setItem('mapstore2.persist.security', '');";
+          "try { window.localStorage.setItem('mapstore2.persist.security', ''); } catch (e) {}";
     }
 
     final ccUrl = Preferences.instance.getString(Preferences.saimosccUrl) ?? '';
@@ -603,16 +602,58 @@ class MapScreenState extends State<MapScreen> {
     }
   }
 
+  // Records a Crashlytics non-fatal, never letting the recordError() call
+  // itself escalate into a fatal crash: Crashlytics' own platform-channel
+  // call can apparently fail (observed in the field for the
+  // webview_content_process_terminated case below), and since recordError()
+  // returns an unawaited Future at every call site here, a rejection would
+  // otherwise reach PlatformDispatcher.instance.onError and get re-recorded
+  // as fatal (see main.dart) -- turning a logging failure into the very
+  // crash it was meant to report.
+  void _recordNonFatal(
+    Object error,
+    StackTrace? stack, {
+    required String reason,
+    Iterable<Object> information = const [],
+  }) {
+    FirebaseCrashlytics.instance
+        .recordError(error, stack, reason: reason, information: information, fatal: false)
+        .catchError((_, _) {});
+  }
+
+  // runJavaScript() in onPageStarted can throw (FWFEvaluateJavaScriptError).
+  // The exact cause isn't confirmed: plausibly iOS reclaiming the WebView's
+  // content process in the background (the same condition
+  // onWebResourceError's webContentProcessTerminated handles, just hitting a
+  // JS evaluation instead of a page load), but a JS-side exception (e.g.
+  // localStorage access throwing on the blank, opaque-origin document
+  // onPageStarted fires against before the real page has loaded) is at
+  // least as plausible. Uncaught, this would otherwise surface as a fatal
+  // crash via PlatformDispatcher.instance.onError (see main.dart); record
+  // it as non-fatal instead. The underlying NSError's code/domain/userInfo
+  // (when present) are attached to tell the two apart from the next
+  // Crashlytics report -- read dynamically and defensively, since
+  // webview_flutter_wkwebview doesn't publicly export its NSError type. No
+  // explicit reload here: onWebResourceError fires for the
+  // webContentProcessTerminated case and already reloads.
+  void _recordJsEvalError(Object error, StackTrace stack) {
+    var information = const <Object>[];
+    try {
+      final details = (error as PlatformException).details;
+      information = ['NSError code=${details.code} domain=${details.domain} ${details.userInfo}'];
+    } catch (_) {}
+    _recordNonFatal(error, stack, reason: 'webview_js_eval_error', information: information);
+  }
+
   // MapStore's own UI chunks failed to arrive in time (see
   // _slowChunkLoadWatchdogJs) -- most likely the CC server is overloaded.
   // Reload once or twice in case it was transient; past that, stop retrying
   // silently and tell the user instead of reloading forever.
   void _handleSlowChunkLoad() {
-    FirebaseCrashlytics.instance.recordError(
+    _recordNonFatal(
       Exception('MapStore chunk.js still pending 15s after page load'),
       null,
       reason: 'mapstore_slow_chunk_load',
-      fatal: false,
     );
     if (_slowChunkLoadRetries < 2) {
       _slowChunkLoadRetries++;
